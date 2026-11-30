@@ -32,7 +32,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-START_TIMEOUT_S = 20
+START_TIMEOUT_S = 30
 LOAD_TIMEOUT_S = 15
 SETTLE_S = 0.6           # after a load, for pages that keep rendering with JavaScript
 IDLE_S = 300             # close the browser after this long unused
@@ -69,6 +69,15 @@ def _candidates() -> list[str]:
     for cache in caches:  # newest Playwright download last, so an installed browser wins
         found += sorted(glob.glob(str(cache / pattern)))[::-1]
     return [f for f in found if f]
+
+
+def _last_line(path: Path) -> str:
+    """The browser's last error line, for a message when it does not start."""
+    try:
+        lines = [ln.strip() for ln in path.read_text(errors="replace").splitlines() if ln.strip()]
+    except OSError:
+        return ""
+    return lines[-1][:300] if lines else ""
 
 
 def find_binary() -> str | None:
@@ -220,18 +229,26 @@ class Browser:
                 "--disable-background-networking", "--mute-audio", "--window-size=1280,900",
                 "--use-mock-keychain", "--password-store=basic", "about:blank"]
         posix = os.name == "posix"
+        errors = Path(self.profile) / "vesper-stderr.log"
         try:
-            self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                         start_new_session=posix,
-                                         **({} if posix else {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}))
+            with open(errors, "wb") as err:
+                self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
+                                             start_new_session=posix,
+                                             **({} if posix else {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}))
         except OSError as exc:
             raise BrowserError(f"could not start the browser: {exc.strerror or exc}") from None
         port_file = Path(self.profile) / "DevToolsActivePort"
         end = time.monotonic() + START_TIMEOUT_S
+        exited = None
         while not (port_file.is_file() and port_file.read_text().strip()):
-            if self.proc.poll() is not None or time.monotonic() > end:
+            if self.proc.poll() is not None and exited is None:
+                exited = time.monotonic()  # a launcher may hand off to another process: give it a moment
+            if time.monotonic() > end or (exited is not None and time.monotonic() - exited > 3):
+                why = _last_line(errors)
+                code = self.proc.poll()
                 self.close()
-                raise BrowserError("the browser did not start")
+                detail = f" (exit code {code})" if code is not None else f" within {START_TIMEOUT_S} s"
+                raise BrowserError(f"the browser did not start{detail}" + (f": {why}" if why else ""))
             time.sleep(0.05)
         port = int(port_file.read_text().split()[0])
         targets = []

@@ -1,9 +1,20 @@
 """Prompt key bindings and vi mode (keybindings.py, /vim, /keys). Offline."""
 import json
 
+import pytest
+from prompt_toolkit.application.current import create_app_session
 from prompt_toolkit.enums import EditingMode
+from prompt_toolkit.input import create_pipe_input
+from prompt_toolkit.output import DummyOutput
 
 from vesper import keybindings, tui
+
+
+@pytest.fixture(autouse=True)
+def no_console():
+    """A prompt without a real terminal (Windows CI has no console to attach to)."""
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        yield
 
 
 def test_defaults_and_the_users_file(tmp_path):

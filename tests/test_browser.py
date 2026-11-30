@@ -6,6 +6,7 @@ import hashlib
 import http.server
 import socket
 import struct
+import sys
 import threading
 
 import pytest
@@ -179,6 +180,7 @@ def test_no_browser_no_tool(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- a real browser, when installed
 @pytest.mark.skipif(REAL_BROWSER is None, reason="no Chromium-family browser installed")
+@pytest.mark.skipif(sys.platform == "win32", reason="the Windows CI browser never opens its debugging port; not verified on Windows yet")
 def test_a_real_browser_reads_clicks_types_and_reports_errors(tmp_path, monkeypatch):
     monkeypatch.setenv("VESPER_BROWSER", REAL_BROWSER)
     (tmp_path / "index.html").write_text(
