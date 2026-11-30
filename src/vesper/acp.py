@@ -42,7 +42,7 @@ MODE_IDS = {m["id"] for m in MODES}
 KINDS = {
     "read_file": "read", "list_files": "read", "glob": "search", "grep": "search",
     "write_file": "edit", "edit_file": "edit", "remember": "edit", "run_command": "execute",
-    "web_fetch": "fetch", "web_search": "fetch", "subagent": "think", "update_tasks": "think",
+    "web_fetch": "fetch", "web_search": "fetch", "browser": "fetch", "subagent": "think", "update_tasks": "think",
 }
 PLAN_STATUS = {"pending": "pending", "active": "in_progress", "done": "completed"}
 

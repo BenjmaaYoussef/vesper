@@ -24,6 +24,7 @@ const TOOLS: Record<string, { verb: string; icon: IconName; arg: string }> = {
   mcp_call: { verb: 'Use', icon: 'plug', arg: 'tool' },
   subagent: { verb: 'Helper', icon: 'spark', arg: 'task' },
   remember: { verb: 'Remember', icon: 'bolt', arg: 'note' },
+  browser: { verb: 'Browser', icon: 'globe', arg: 'action' },
 }
 
 export const TOOL_VERBS: Record<string, string> = Object.fromEntries(Object.entries(TOOLS).map(([name, t]) => [name, t.verb]))
@@ -42,6 +43,11 @@ function summary(step: ToolStep): string {
     case 'glob': return out.startsWith('No ') ? short(out, 100) : `${lines.length} item${lines.length === 1 ? '' : 's'}`
     case 'grep': return out.startsWith('No ') ? short(out, 100) : `${lines.length} match${lines.length === 1 ? '' : 'es'}`
     case 'web_fetch': return `${out.length.toLocaleString()} characters`
+    case 'browser': { // "Page: title | url", then text, elements and "Errors since the last step:"
+      const at = lines.indexOf('Errors since the last step:')
+      const errors = at < 0 ? 0 : lines.slice(at + 1).filter(l => l.startsWith('- ')).length
+      return short((lines[0] ?? '').replace(/^Page: /, ''), 100) + (errors ? ` · ${errors} page error${errors === 1 ? '' : 's'}` : '')
+    }
     case 'web_search': return `${lines.filter(l => /^\d+\. /.test(l)).length} results`
     case 'run_command': case 'run_check': return short(lines[0] ?? 'done', 100)
     case 'subagent': { // the reply ends with "(helper 2: 5 steps.)"
@@ -172,7 +178,7 @@ type Kind = 'read' | 'search' | 'edit' | 'run' | 'check' | 'web' | 'other'
 const KIND: Record<string, Kind> = {
   read_file: 'read', list_files: 'search', glob: 'search', grep: 'search',
   edit_file: 'edit', write_file: 'edit', run_command: 'run', command_output: 'run', run_check: 'check',
-  web_fetch: 'web', web_search: 'web', subagent: 'search',
+  web_fetch: 'web', web_search: 'web', subagent: 'search', browser: 'web',
 }
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : `${n} ${many}`)
 

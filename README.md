@@ -321,6 +321,17 @@ before it reads a site for the first time. Search works without a key through Du
 which sometimes asks automated clients for a human check; Vesper does not try to get around
 that. For reliable search put a `BRAVE_API_KEY` or `TAVILY_API_KEY` in `~/.vesper/.env`.
 
+### A browser for web apps
+
+When a Chrome-family browser is installed (Chrome, Chromium, Edge, Brave, or one that
+Playwright downloaded), Vesper gets a `browser` tool. It opens a page in a headless window
+with a fresh profile, reads the page's text with its buttons, links and fields numbered,
+clicks and types by number, and goes back. Each result lists uncaught errors, console
+errors and failed requests, so Vesper can start your dev server, try the page and fix what
+breaks. It asks before it opens a site for the first time, does not click or type in `plan`
+mode, and closes the browser after five idle minutes. Set `VESPER_BROWSER` to pick a
+browser binary.
+
 ### A small model for the side work
 
 Chat titles and summaries of long conversations don't need your best model. Point them at

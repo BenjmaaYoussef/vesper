@@ -23,6 +23,7 @@ Amp, Warp, GitHub Copilot and Continue.
 - **Git safety net, part one** (0.25.0): `/git auto on` commits each turn's changes (only Vesper's files, the user's identity and hooks, never during a merge or on a detached HEAD); `/undo` takes the commit back. A conversation deleted in another window stops saving instead of printing errors.
 - **Daylight on dark terminals** (0.25.1): Daylight keeps its exact colors in a dark terminal; only the text and diff backgrounds change so they stay readable. `/theme daylight` fits either kind of window.
 - **Subagents** (0.28.0): a `subagent` tool hands a self-contained question to a helper with a fresh context and read-only tools (files and the web); only its findings come back. Up to four run at once, their steps show live, their tokens count toward the answer, and stopping the answer stops them.
+- **Browser tool** (0.37.0): a `browser` tool opens a page in a headless Chrome, Chromium, Edge or Brave (or one Playwright downloaded), lists the page's text and numbered controls, clicks, types and goes back, and reports uncaught errors, console errors and failed requests, so Vesper can check a web app it is building. It asks per site, only reads in plan mode, and closes the browser after five idle minutes.
 - **Vim mode and keybindings** (0.36.0): `/vim` turns on vi editing in the terminal prompt and keeps it, with NORMAL or INSERT in the toolbar; `~/.vesper/keybindings.json` rebinds the prompt's actions (mode cycle, history, transcript view, new line, clear) and `/keys` lists them.
 - **URL and symbol mentions** (0.35.0): `@https://...` attaches the page as text and `@Name` (or `@Class.method`) the definition found in the project's source files, in the terminal, the desktop app and over ACP. A name with no definition is left alone, so mentioning people still works.
 - **Editor MCP servers** (0.34.0): over ACP, the stdio and HTTP MCP servers an editor passes in `session/new` start for that session, next to Vesper's own.
@@ -57,5 +58,4 @@ Amp, Warp, GitHub Copilot and Continue.
 
 ## Next, in order
 
-1. **Browser tool.** Open a page in a headless browser, click and read it, for web apps.
-2. **Scheduled recipes.** Run a saved prompt on a schedule, with the result kept as a session.
+1. **Scheduled recipes.** Run a saved prompt on a schedule, with the result kept as a session.

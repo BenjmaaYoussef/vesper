@@ -75,7 +75,7 @@ IDEMPOTENT = {"getMe", "getUpdates", "getFile", "editMessageText", "deleteMessag
 ICONS = {
     "read_file": "📖", "list_files": "📁", "glob": "🔎", "grep": "🔎", "change_directory": "📂",
     "write_file": "📝", "edit_file": "✏️", "run_command": "▶️", "run_check": "🧪", "web_fetch": "🌐",
-    "web_search": "🌐", "update_tasks": "📋", "command_output": "▶️",
+    "web_search": "🌐", "browser": "🧭", "update_tasks": "📋", "command_output": "▶️",
 }
 COMMANDS = (("new", "Start a new conversation"), ("resume", "Go back to an earlier conversation"),
             ("stop", "Stop what Vesper is doing"), ("mode", "How much Vesper asks first"),

@@ -131,6 +131,7 @@ class Workspace:
     on_change: Callable[[Path, bytes | None], None] | None = None  # a file is about to change (its old bytes)
     on_tasks: Callable[[list], None] | None = None      # the agent updated its task list
     always: set[str] = field(default_factory=set)       # "edit", or exact commands, allowed for this session
+    _browser_hosts: set[str] = field(default_factory=set, repr=False)  # sites the browser was allowed to show
     rules: list[str] = field(default_factory=list)      # command prefixes that never ask
     hosts: list[str] = field(default_factory=list)      # web hosts that never ask
     tasks: list[dict] = field(default_factory=list)     # [{"text", "status": pending | active | done}]
@@ -550,6 +551,54 @@ class Workspace:
         except web.WebError as exc:
             raise ToolError(str(exc)) from None
 
+    def browser(self, action: str, url: str = "", target: int = 0, text: str = "", offset: int = 0) -> str:
+        """The headless browser (browser.py): open a page, read it, click, type, go back, close."""
+        from vesper import browser as br
+        from vesper import webtools as web
+
+        action = (action or "").strip().lower()
+        if action not in ("open", "read", "click", "type", "back", "close"):
+            raise ToolError("action must be open, read, click, type, back or close")
+        if action == "close":
+            br.shutdown()
+            return "The browser is closed."
+        if action in ("click", "type") and self.mode == "plan":
+            raise ToolError("Plan mode is on: the browser can open and read pages, but not click or type.")
+        try:
+            if action == "open":
+                url = web.check_url(url)
+                self._gate("web", {"tool": "browser", "url": url, "host": web.host_of(url)})
+                self._browser_hosts.add(web.host_of(url))
+                b = br.get()
+                b.open(url)
+            else:
+                if not br.running():
+                    raise ToolError("No page is open yet: use action=open with a url first.")
+                b = br.get()
+                if action == "click":
+                    b.click(int(target))
+                elif action == "type":
+                    b.type(int(target), str(text))
+                elif action == "back":
+                    b.back()
+            now = b.url()
+            host = web.host_of(now) if now.startswith(("http://", "https://")) else ""
+            if now and not now.startswith(("http://", "https://", "about:")):
+                b.open("about:blank")
+                raise ToolError("The page went to an address that is not http or https; it was left.")
+            if host and host not in self._browser_hosts:  # a click or a form led to another site
+                try:
+                    self._gate("web", {"tool": "browser", "url": now, "host": host})
+                except ToolError:
+                    b.open("about:blank")
+                    raise
+                self._browser_hosts.add(host)
+            return _clip(b.snapshot(max(0, int(offset)) if action == "read" else 0), MAX_OUTPUT_CHARS)
+        except br.BrowserError as exc:
+            raise ToolError(f"Browser: {exc}") from None
+        except web.WebError as exc:
+            raise ToolError(str(exc)) from None
+
     def web_search(self, query: str) -> str:
         from vesper import webtools as web
 
@@ -687,6 +736,10 @@ class Workspace:
         self.stopped = True
         for stop in list(self._running):
             stop()
+        if self._browser_hosts:  # this chat used the browser: a stopped turn closes it
+            from vesper import browser
+
+            browser.shutdown()
 
     # ---------------------------------------------------------------- MCP
     def call_mcp(self, server: str, tool: str, args_json: str, step: str = "") -> str:
@@ -812,6 +865,15 @@ class Workspace:
 
         builtin = [list_files, read_file, glob, grep, change_directory, write_file, edit_file,
                    run_command, command_output, update_tasks, remember, web_fetch, web_search]
+        from vesper import browser as br
+
+        if br.find_binary() is not None:
+            @tool
+            def browser(action: str, url: str = "", target: int = 0, text: str = "", offset: int = 0) -> str:
+                """Drive a headless browser: action open (url), read (offset), click (target), type (target, text; end with \\n to press Enter), back or close. Returns page text, numbered elements and page errors."""
+                return safe(ws.browser, action, url, target, text, offset)
+
+            builtin.append(browser)
         if not ws.mcp_servers:
             return builtin
         from vesper import mcp

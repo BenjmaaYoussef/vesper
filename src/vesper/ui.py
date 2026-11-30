@@ -52,6 +52,7 @@ TOOL_LABELS = {
     "change_directory": "Go to", "write_file": "Write",
     "edit_file": "Edit", "run_command": "Run", "update_tasks": "Tasks", "web_fetch": "Fetch",
     "web_search": "Search the web", "run_check": "Check", "subagent": "Helper", "remember": "Remember",
+    "browser": "Browser",
 }
 # The argument that says most about a tool call.
 MAIN_ARG = {
@@ -60,7 +61,8 @@ MAIN_ARG = {
     "run_command": "command", "run_check": "command", "web_fetch": "url", "web_search": "query",
     "subagent": "task", "remember": "note",
 }
-READING = frozenset({"list_files", "read_file", "glob", "grep", "change_directory", "web_fetch", "web_search", "subagent"})
+READING = frozenset({"list_files", "read_file", "glob", "grep", "change_directory", "web_fetch", "web_search", "subagent",
+                     "browser"})
 CHANGING = frozenset({"write_file", "edit_file"})
 LIVE_OUTPUT_LINES = 5     # lines of a running command kept on screen
 LIVE_THOUGHT_LINES = 4    # lines of the model's thinking kept on screen while it thinks
@@ -419,6 +421,11 @@ def note(text: str, style: str | None = None) -> None:
 def summarize_args(name: str, args: dict) -> str:
     key = MAIN_ARG.get(name)
     value = str(args.get(key, "")) if key else ""
+    if name == "browser":  # open https://..., click [3], type [2] "text"
+        action = str(args.get("action", ""))
+        value = action + (f" {args['url']}" if action == "open" and args.get("url") else "") + \
+            (f" [{args.get('target')}]" if action in ("click", "type") else "") + \
+            (f" \"{str(args.get('text', '')).strip()}\"" if action == "type" else "")
     if name in ("grep", "glob") and args.get("path") not in (None, "", "."):
         value += f"  in {args['path']}"
     value = value.replace("\n", " ")
@@ -437,6 +444,12 @@ def summarize_output(name: str, output: str, ok: bool, limit: int = 6) -> Text:
             return Text(f"{pages} page{'s' if pages != 1 else ''}", style=MUTED)
         n = sum(1 for line in lines if re.match(r"^\s*\d+\t", line))
         return Text(f"{n} line{'s' if n != 1 else ''}" if n else (lines[0][:120] if lines else ""), style=MUTED)
+    if name == "browser" and lines:
+        errors = sum(1 for line in lines[lines.index("Errors since the last step:"):] if line.startswith("- ")) \
+            if "Errors since the last step:" in lines else 0
+        title = lines[0].removeprefix("Page: ")[:100]
+        return Text(title + (f"  · {errors} page error{'s' if errors != 1 else ''}" if errors else ""),
+                    style=WARN if errors else MUTED)
     if name in ("glob", "grep"):
         n = 0 if output.startswith("No ") else len([line for line in lines if not line.startswith(("...", "("))])
         return Text(f"{n} result{'s' if n != 1 else ''}", style=MUTED)

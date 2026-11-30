@@ -640,6 +640,9 @@ class Engine:
         from vesper import diagnostics
 
         diagnostics.manager().close()  # and the language servers
+        from vesper import browser
+
+        browser.shutdown()  # and the headless browser
 
     def rewind_chat(self, chat_id: str, session_id: str | None, from_end: int, expect: str | None, files: bool,
                     turn: str | None = None) -> dict:
