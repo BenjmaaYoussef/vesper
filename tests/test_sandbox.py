@@ -1,6 +1,5 @@
 """Sandboxed commands (sandbox.py, Workspace.run_command). The real sandbox runs where the OS has one."""
-import socket
-import threading
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,6 +9,10 @@ from vesper.workspace import Workspace
 
 HAVE_SANDBOX = sb.kind() is not None
 real = pytest.mark.skipif(not HAVE_SANDBOX, reason="no Seatbelt or working bubblewrap here")
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the sandbox is for macOS and Linux")
+SERVE_AND_CONNECT = ("import socket, threading; s = socket.create_server(('127.0.0.1', 0)); "
+                     "threading.Thread(target=lambda: s.accept()[0].sendall(b'hello'), daemon=True).start(); "
+                     "print(socket.create_connection(s.getsockname()).recv(5))")
 
 
 def run(ws, command, **kw):
@@ -55,10 +58,6 @@ def test_the_real_sandbox_keeps_writes_and_the_network_in(tmp_path):
     assert run(ws, "echo ok > inside.txt && cat inside.txt").endswith("ok")
     blocked = run(ws, f"echo x > '{outside}/nope.txt'")
     assert not (outside / "nope.txt").exists() and "sandbox=false" in blocked
-    srv = socket.create_server(("127.0.0.1", 0))
-    port = srv.getsockname()[1]
-    threading.Thread(target=lambda: srv.accept()[0].sendall(b"hello"), daemon=True).start()
-    here = run(ws, f"python3 -c \"import socket; s=socket.create_connection(('127.0.0.1', {port})); print(s.recv(5))\"")
-    assert "b'hello'" in here
+    assert "b'hello'" in run(ws, f'python3 -c "{SERVE_AND_CONNECT}"')  # localhost inside the sandbox works
     away = run(ws, "python3 -c \"import socket; socket.create_connection(('1.1.1.1', 80), timeout=5); print('OPEN')\"")
     assert away.startswith("exit code 1") and "\nOPEN" not in away

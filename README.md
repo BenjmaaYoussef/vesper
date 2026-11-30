@@ -672,7 +672,8 @@ An agent that can edit files and run commands should be boring about permissions
 - **Commands in `auto-edit` run in a sandbox.** On macOS (Seatbelt, built in) and on Linux
   with bubblewrap installed, a command that no rule covers runs without a question inside
   an OS sandbox: it can read files but write only in the project and the temp folders, and
-  it can reach servers on your own computer but not the internet. Inside the project it can
+  it can reach servers on your own computer (on Linux, only ones the same command starts)
+  but not the internet. Inside the project it can
   change or delete files, as an edit can, so keep the project in git. Tests and builds work;
   `npm install`, `git push` or a write to your home folder fail there, and Vesper then asks
   to run the command outside the sandbox. Put `"sandbox": false` in `~/.vesper/config.json`
