@@ -329,7 +329,8 @@ with a fresh profile, reads the page's text with its buttons, links and fields n
 clicks and types by number, and goes back. Each result lists uncaught errors, console
 errors and failed requests, so Vesper can start your dev server, try the page and fix what
 breaks. It asks before it opens a site for the first time, does not click or type in `plan`
-mode, and closes the browser after five idle minutes. Set `VESPER_BROWSER` to pick a
+mode, and closes the browser after five idle minutes. It is tested on macOS and Linux; on
+Windows it may not start yet. Set `VESPER_BROWSER` to pick a
 browser binary.
 
 ### A small model for the side work
@@ -488,6 +489,32 @@ Some things to know:
 - The token is kept in `~/.vesper/.env`, everything else in `~/.vesper/telegram/`,
   including the log (`telegram.log`).
 - Messages and code pass through Telegram's servers, so keep that in mind for private work.
+
+## Run a prompt on a schedule
+
+A recipe is a saved prompt that runs in a folder at set times, for a morning summary of new
+commits, a nightly dependency check or anything else you would otherwise ask by hand:
+
+```bash
+vesper schedule add standup -C ~/code/app --at "weekdays 09:00" "Summarize yesterday's commits"
+vesper schedule add deps --every 6h --mode plan "Check for outdated dependencies and list them"
+vesper schedule list
+```
+
+`--at` takes local times (`daily 09:00`, `weekdays 08:30`, `weekends 10:00`, `mon,thu 10:00`,
+`hourly`) and `--every` an interval (`30m`, `2h`, `1d`). Each run is saved as a normal
+conversation titled with the recipe's name, so `vesper sessions`, `vesper -r ID` and the
+desktop app show it, and `vesper schedule list` shows the next run and how the last one went.
+`vesper schedule run NAME` runs one now; `pause`, `resume` and `rm` do what they say.
+
+Nobody is there to approve anything during a scheduled run, so in `ask` mode (the default)
+edits and commands are refused unless an allow rule matches them. Give a recipe
+`--mode auto-edit` or `--mode yolo` only when it should change files on its own. A run is
+stopped after 30 minutes. If the computer was asleep at a run's time, the recipe runs once
+when it wakes, without catching up on every missed run. On macOS and Linux one login job
+(launchd, or a systemd user timer) checks every minute; it is added with the first recipe
+and removed with the last. Elsewhere, run `vesper schedule tick` every minute from the
+system's task scheduler.
 
 ## Sessions and logs
 

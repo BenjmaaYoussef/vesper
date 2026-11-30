@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     cwd         TEXT NOT NULL DEFAULT '',
     provider    TEXT NOT NULL DEFAULT '',
     model       TEXT NOT NULL DEFAULT '',
-    source      TEXT NOT NULL DEFAULT 'terminal',   -- terminal | print | desktop
+    source      TEXT NOT NULL DEFAULT 'terminal',   -- terminal | print | desktop | schedule
     created_at  REAL NOT NULL,
     updated_at  REAL NOT NULL
 );

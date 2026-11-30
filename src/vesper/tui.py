@@ -120,6 +120,7 @@ SLASH = {
     "/compact": "summarize the older part of this conversation to free context",
     "/vim": "vi editing in the message box on or off (/vim on, /vim off)",
     "/keys": "the prompt's key bindings and the file that changes them",
+    "/schedule": "prompts that run on a schedule: /schedule add NAME --at \"weekdays 09:00\" PROMPT, /schedule run NAME",
     "/theme": "change the colors: /theme lists them, /theme dusk picks one",
     "/fallback": "switch models by itself when one runs out of credits (/fallback on, /fallback off, /fallback list)",
     "/small": "a cheaper model for summaries and chat titles (/small ollama llama3.2, /small off)",
@@ -146,7 +147,7 @@ HELP_GROUPS = [
     ("Model", ["/model", "/key", "/small", "/fallback", "/think"]),
     ("How Vesper works", ["/plan", "/mode", "/check", "/diagnostics", "/hooks", "/memory", "/git", "/cd", "/permissions", "/mcp", "/status"]),
     ("Look", ["/theme", "/verbose", "/vim", "/keys"]),
-    ("Elsewhere", ["/telegram", "/app"]),
+    ("Elsewhere", ["/telegram", "/schedule", "/app"]),
 ]
 SHORTCUTS = [
     ("@path", "attach a file, folder or image (@\"path with spaces\"); dropping an image file works too"),
@@ -1092,6 +1093,24 @@ class App:
         note("Vi mode on: Escape for normal mode, i to insert, Ctrl+J for a new line." if on
              else "Vi mode off: the usual editing keys.")
 
+    def schedule(self, arg: str) -> None:
+        """`/schedule ...` is `vesper schedule ...`; a new recipe runs in this folder unless -C says otherwise."""
+        import shlex
+
+        from vesper import schedules
+
+        try:
+            words = shlex.split(arg) or ["list"]
+        except ValueError as exc:
+            console.print(f"  {exc}", style=ERR)
+            return
+        if words[0] == "add" and "-C" not in words and "--dir" not in words:
+            words[1:1] = ["-C", str(self.root)]
+        try:
+            schedules.command(words)
+        except SystemExit:  # argparse already printed what was wrong
+            pass
+
     def keys(self) -> None:
         from vesper import keybindings
 
@@ -1527,6 +1546,8 @@ class App:
             self.vim(arg)
         elif cmd == "/keys":
             self.keys()
+        elif cmd in ("/schedule", "/schedules"):
+            self.schedule(arg)
         elif cmd == "/telegram":
             self.telegram(arg)
         elif cmd == "/permissions":
@@ -1758,7 +1779,8 @@ def print_mode(root: Path, question: str, cfg: dict, mode: str, store=None, resu
     previous = signal.signal(signal.SIGINT, on_sigint)
     answer = []
     try:
-        session = Session(make_llm(cfg), ws, store, session_id=resume["id"] if resume else None, source="print",
+        session = Session(make_llm(cfg), ws, store, session_id=resume["id"] if resume else None,
+                          source="schedule" if os.environ.get("VESPER_SOURCE") == "schedule" else "print",
                           provider=cfg.get("provider", ""), model=cfg.get("model", ""),
                           context_tokens=context_tokens(cfg))
         message, images = attach_mentions(ws, question, err_console)
@@ -1993,10 +2015,14 @@ def main(argv: list[str] | None = None) -> int:
         from vesper.telegram import command as telegram_command
 
         return telegram_command(argv[1:])
+    if argv and argv[0] == "schedule":
+        from vesper.schedules import command as schedule_command
+
+        return schedule_command(argv[1:])
     if len(argv) == 1 and not argv[0].startswith("-"):
         import difflib
 
-        close = difflib.get_close_matches(argv[0].lower(), ["sessions", "logs", "app", "telegram", "acp"], n=1, cutoff=0.75)
+        close = difflib.get_close_matches(argv[0].lower(), ["sessions", "logs", "app", "telegram", "acp", "schedule"], n=1, cutoff=0.75)
         if close and close[0] != argv[0]:
             err_console.print(f"Did you mean `vesper {close[0]}`? To ask the agent a one-word question, "
                               f"add a question mark: vesper \"{argv[0]}?\"", style=WARN)
@@ -2004,7 +2030,7 @@ def main(argv: list[str] | None = None) -> int:
 
     ap = argparse.ArgumentParser(
         prog="vesper", description="Vesper: an AI coding agent for your terminal.",
-        epilog="More: vesper sessions · vesper logs [ID] · vesper app · vesper telegram",
+        epilog="More: vesper sessions · vesper logs [ID] · vesper app · vesper telegram · vesper schedule",
     )
     ap.add_argument("prompt", nargs="*", help="ask once and print the answer instead of starting a session")
     ap.add_argument("-C", "--dir", default=".", help="folder to start in (default: the current folder)")
