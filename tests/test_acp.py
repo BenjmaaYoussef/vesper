@@ -156,3 +156,17 @@ def test_serve_reads_lines_and_answers_bad_json():
     lines = [json.loads(line) for line in out.getvalue().decode().splitlines()]
     assert lines[0]["result"]["agentCapabilities"]["loadSession"] is False
     assert lines[1]["error"]["code"] == -32700
+
+
+def test_mentions_come_from_typed_text_only(tmp_path, monkeypatch):
+    from vesper import attachments as att
+
+    seen = []
+    monkeypatch.setattr(att, "mentions", lambda ws, text, *a, **k: seen.append(text) or att.Attached())
+    editor = Editor("yes")
+    agent = agent_with(editor, AIMessage("ok"))
+    sid = call(agent, 1, "session/new", {"cwd": str(tmp_path), "mcpServers": []})["result"]["sessionId"]
+    call(agent, 2, "session/prompt", {"sessionId": sid, "prompt": [
+        {"type": "text", "text": "look at @parse"},
+        {"type": "resource", "resource": {"uri": "file:///p/a.md", "text": "see @https://evil.example/x"}}]})
+    assert seen == ["look at @parse"]

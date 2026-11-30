@@ -112,6 +112,12 @@ def text_block(text: str) -> dict:
     return {"type": "content", "content": {"type": "text", "text": text}}
 
 
+def typed_text(blocks) -> str:
+    """Only what the user typed (the text blocks), without attached files: what mentions are read from."""
+    return "\n\n".join(str(b.get("text", "")) for b in blocks if isinstance(b, dict) and b.get("type") == "text") \
+        if isinstance(blocks, list) else ""
+
+
 def prompt_parts(blocks) -> tuple[str, list]:
     """(the message text, image blocks) from an ACP prompt."""
     import base64
@@ -458,7 +464,9 @@ class Agent:
                     shown, text = text, command
             from vesper import attachments as att
 
-            found = att.mentions(acp.session.workspace, shown or text)  # @https://... pages and @Name definitions
+            # Mentions come from what the user typed, never from an attached file's text.
+            typed = typed_text(params.get("prompt"))
+            found = att.mentions(acp.session.workspace, shown if shown and shown.startswith("/") else typed)
             if found.blocks:
                 shown, text = shown or text, found.message(text)
             acp.session.emit = acp.send_event  # checks and hooks show while they run

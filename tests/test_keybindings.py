@@ -33,3 +33,21 @@ def test_vim_switches_the_prompt_and_is_saved(tmp_path, monkeypatch, capsys):
     assert prompt.editing_mode == EditingMode.VI and saved == {"editing_mode": "vi"}
     app.keys()
     assert "newline" in capsys.readouterr().out
+
+
+def test_the_toolbar_shows_the_vi_state(tmp_path, monkeypatch):
+    import prompt_toolkit.application as pta
+    from prompt_toolkit.key_binding.vi_state import InputMode, ViState
+
+    monkeypatch.setattr(tui, "save_config", lambda patch: None)
+    app = tui.App(tmp_path, "ask", {"editing_mode": "vi"}, None)
+    prompt = app.make_prompt()
+    fake = type("A", (), {"vi_state": ViState(), "output": type("O", (), {"get_size": lambda self: type("S", (), {"columns": 120})()})()})()
+    monkeypatch.setattr(pta, "get_app", lambda: fake)
+    text = lambda: "".join(t for _, t in prompt.bottom_toolbar())  # noqa: E731
+    fake.vi_state.input_mode = InputMode.INSERT
+    assert "INSERT" in text()
+    fake.vi_state.input_mode = InputMode.NAVIGATION
+    assert "NORMAL" in text()
+    app.vi_mode = False
+    assert "NORMAL" not in text() and "INSERT" not in text()
