@@ -129,6 +129,8 @@ command line and all tool output, where the normal view prints one summary line 
 | `/think` | how hard reasoning models think: `off`, `low`, `medium`, `high` |
 | `/model`, `/key` | switch provider and model, set the API key |
 | `/mode` or `Shift+Tab` | cycle `ask`, `auto-edit`, `yolo`, `plan` |
+| `/vim` | vi editing in the message box on or off (the toolbar shows NORMAL or INSERT) |
+| `/keys` | the prompt's key bindings; change them in `~/.vesper/keybindings.json` |
 | `/app` | open the desktop app |
 | `/help`, `/exit` | help, quit (`Ctrl+D` works too) |
 | `Ctrl+C` | stop the answer and any command it started |

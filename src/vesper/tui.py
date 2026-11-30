@@ -118,6 +118,8 @@ SLASH = {
     "/git": "git safety net: /git auto on commits each turn; /git worktree gives this chat its own copy (merge, discard)",
     "/rewind": "go back to before one of your messages and edit it (/rewind N; can put files back too)",
     "/compact": "summarize the older part of this conversation to free context",
+    "/vim": "vi editing in the message box on or off (/vim on, /vim off)",
+    "/keys": "the prompt's key bindings and the file that changes them",
     "/theme": "change the colors: /theme lists them, /theme dusk picks one",
     "/fallback": "switch models by itself when one runs out of credits (/fallback on, /fallback off, /fallback list)",
     "/small": "a cheaper model for summaries and chat titles (/small ollama llama3.2, /small off)",
@@ -143,7 +145,7 @@ HELP_GROUPS = [
     ("Conversation", ["/new", "/resume", "/sessions", "/rewind", "/undo", "/checkpoints", "/compact", "/transcript", "/export", "/logs"]),
     ("Model", ["/model", "/key", "/small", "/fallback", "/think"]),
     ("How Vesper works", ["/plan", "/mode", "/check", "/diagnostics", "/hooks", "/memory", "/git", "/cd", "/permissions", "/mcp", "/status"]),
-    ("Look", ["/theme", "/verbose"]),
+    ("Look", ["/theme", "/verbose", "/vim", "/keys"]),
     ("Elsewhere", ["/telegram", "/app"]),
 ]
 SHORTCUTS = [
@@ -242,6 +244,8 @@ class App:
 
     def __init__(self, root: Path, mode: str, cfg: dict, store=None) -> None:
         self.cfg = cfg
+        self.vi_mode = cfg.get("editing_mode") == "vi"
+        self.key_bindings: dict = {}
         self.mode = mode
         self.store = store
         self.mirror = None
@@ -533,30 +537,39 @@ class App:
                 if m:
                     yield from app._complete_path(m.group(1))
 
-        kb = KeyBindings()
+        from vesper import keybindings
 
-        @kb.add("s-tab")
-        def _(event):
+        def cycle_mode(event):
             order = list(MODES)
             app.set_mode(order[(order.index(app.mode) + 1) % len(order)], quiet=True)
             event.app.invalidate()
 
-        @kb.add("c-r")
-        def _(event):  # history: the conversation picker
+        def resume(event):  # history: the conversation picker
             event.app.exit(result="/resume")
 
-        @kb.add("c-o")
-        def _(event):
+        def transcript(event):
             app.set_verbose(not app.verbose, quiet=True)
             event.app.invalidate()
 
-        @kb.add("escape", "enter")
-        def _(event):
+        def newline(event):
             event.current_buffer.insert_text("\n")
 
-        @kb.add("c-j")
-        def _(event):
-            event.current_buffer.insert_text("\n")
+        def clear(event):
+            event.current_buffer.reset()
+
+        handlers = {"cycle_mode": cycle_mode, "resume": resume, "transcript": transcript, "newline": newline,
+                    "clear": clear}
+        kb = KeyBindings()
+        bindings, problems = keybindings.load(vi=app.vi_mode)
+        app.key_bindings = bindings
+        for action, sequences in bindings.items():
+            for seq in sequences:
+                try:
+                    kb.add(*seq)(handlers[action])
+                except (ValueError, KeyError) as exc:
+                    problems.append(f"{action}: {' '.join(seq)} ({exc})")
+        for problem in problems:
+            note(f"Key bindings: {problem}", WARN)
 
         def toolbar():
             from prompt_toolkit.application import get_app
@@ -567,7 +580,14 @@ class App:
             used = app.session.tokens["context"] if app.session else 0
             share = min(1.0, used / app.session.context_tokens) if used else 0.0
             branch = git_branch(app.root)
+            vi = []
+            if app.vi_mode:
+                from prompt_toolkit.key_binding.vi_state import InputMode
+
+                normal = get_app().vi_state.input_mode == InputMode.NAVIGATION
+                vi = [(f"fg:{ACCENT_2 if normal else MUTED} bold", "NORMAL" if normal else "INSERT")]
             segments = [  # most important first; the rest are dropped when the window is narrow
+                vi,
                 [(f"fg:{ACCENT_3} bold", "✦ "), (f"fg:{TEXT}", model)],
                 [(f"fg:{mode_color(app.mode)} bold", app.mode)] + ([(f"fg:{FAINT}", " shift+tab")] if cols >= 100 else []),
                 [(f"fg:{FAINT}", "context ")] + [(f"fg:{c}", piece) for piece, c in meter_parts(share, 8)]
@@ -617,8 +637,10 @@ class App:
             history = FileHistory(str(home() / "history"))
         except OSError:
             history = InMemoryHistory()
+        from prompt_toolkit.enums import EditingMode
+
         return PromptSession(
-            message=message,
+            message=message, editing_mode=EditingMode.VI if app.vi_mode else EditingMode.EMACS,
             history=history, completer=Complete(), complete_while_typing=True, key_bindings=kb,
             bottom_toolbar=toolbar, enable_history_search=False, erase_when_done=True,
             style=DynamicStyle(style), color_depth=color_depth(),
@@ -1057,6 +1079,30 @@ class App:
             note("Use /telegram (status or setup), /telegram on, /telegram off, /telegram watch, "
                  "/telegram mirror on|off, /telegram approve CODE.")
 
+    def vim(self, arg: str) -> None:
+        """/vim [on|off]: vi editing in the message box (saved as `editing_mode`)."""
+        word = arg.strip().lower()
+        on = (not self.vi_mode) if not word else word in ("on", "yes", "1", "vi")
+        self.vi_mode = on
+        self._remember({"editing_mode": "vi" if on else "emacs"})
+        current = getattr(self, "prompt_session", None)
+        if current is not None:  # the newline keys differ in vi mode
+            fresh = self.make_prompt()
+            current.editing_mode, current.key_bindings = fresh.editing_mode, fresh.key_bindings
+        note("Vi mode on: Escape for normal mode, i to insert, Ctrl+J for a new line." if on
+             else "Vi mode off: the usual editing keys.")
+
+    def keys(self) -> None:
+        from vesper import keybindings
+
+        rows = keybindings.describe(getattr(self, "key_bindings", {}) or keybindings.load(self.vi_mode)[0])
+        width = max(len(k) for _, k, _ in rows)
+        console.print(Text("Key bindings:", style="bold"))
+        for action, keys, about in rows:
+            console.print(Text.assemble((f"  {keys:<{width}}  ", ACCENT), (f"{action:<11}", ""), (about, MUTED)))
+        note(f"Change them in {keybindings.path()}, e.g. {{\"newline\": [\"c-j\"], \"clear\": \"c-u\"}}; "
+             "they apply when Vesper starts or after /vim. Editing mode: " + ("vi" if self.vi_mode else "emacs") + ".")
+
     def theme(self, arg: str) -> None:
         from vesper import themes, ui
         from vesper.onboarding import save_config
@@ -1477,6 +1523,10 @@ class App:
             self.fallback(arg)
         elif cmd == "/theme":
             self.theme(arg)
+        elif cmd == "/vim":
+            self.vim(arg)
+        elif cmd == "/keys":
+            self.keys()
         elif cmd == "/telegram":
             self.telegram(arg)
         elif cmd == "/permissions":
@@ -1533,7 +1583,7 @@ class App:
 
     # ----- main loop -----
     def loop(self) -> None:
-        prompt = self.make_prompt()
+        prompt = self.prompt_session = self.make_prompt()
         self.mirror = TelegramMirror(prompt, enabled=self.cfg.get("telegram_mirror", True))
         self.mirror.start()
         try:
