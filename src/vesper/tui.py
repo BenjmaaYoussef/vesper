@@ -259,6 +259,7 @@ class App:
         self._stop = threading.Event()
         self._worker: threading.Thread | None = None
         self._shown_cwd = root
+        self._sandbox_told = False
         self._before_plan = "ask"   # the mode to go back to when a plan is approved
         self._prefill = ""          # text put into the next prompt (after /rewind)
         self._finished = False      # the last turn ran to its end (not stopped, no error)
@@ -434,6 +435,12 @@ class App:
                 r.stop()
                 title = ("Created " if data.get("new") else "Edited ") + data.get("path", "")
                 console.print(diff_panel(data, title, MUTED, None if self.verbose else AUTO_DIFF_LINES))
+                r.start()
+            elif data.get("sandboxed") and not self._sandbox_told:  # once per conversation is enough
+                self._sandbox_told = True
+                r.stop()
+                note("Commands run in a sandbox in auto-edit mode: they write only in the project and have "
+                     "no internet. Vesper asks before running one outside it.", MUTED)
                 r.start()
         elif event == "status":
             r.restart(data["text"])

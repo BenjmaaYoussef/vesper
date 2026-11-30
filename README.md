@@ -667,8 +667,16 @@ An agent that can edit files and run commands should be boring about permissions
 
 - **It asks first.** In `ask` mode (the default) every edit shows a diff and every command
   shows the exact command line, and nothing happens until you say yes. `auto-edit` lets it
-  edit files but still asks before commands. `yolo` never asks; use it only when you can
-  afford to lose the files it can reach.
+  edit files, and runs commands in a sandbox (below) or asks. `yolo` never asks; use it only
+  when you can afford to lose the files it can reach.
+- **Commands in `auto-edit` run in a sandbox.** On macOS (Seatbelt, built in) and on Linux
+  with bubblewrap installed, a command that no rule covers runs without a question inside
+  an OS sandbox: it can read files but write only in the project and the temp folders, and
+  it can reach servers on your own computer but not the internet. Inside the project it can
+  change or delete files, as an edit can, so keep the project in git. Tests and builds work;
+  `npm install`, `git push` or a write to your home folder fail there, and Vesper then asks
+  to run the command outside the sandbox. Put `"sandbox": false` in `~/.vesper/config.json`
+  to ask for every command instead.
 - **Read-only commands do not ask.** `ls`, `pwd`, `git status`, `git diff`, `git log` and a
   few more run without a question, as long as the command is one plain command with no
   pipe, redirect or `;`.

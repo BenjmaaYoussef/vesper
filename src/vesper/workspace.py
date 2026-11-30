@@ -131,6 +131,7 @@ class Workspace:
     on_change: Callable[[Path, bytes | None], None] | None = None  # a file is about to change (its old bytes)
     on_tasks: Callable[[list], None] | None = None      # the agent updated its task list
     always: set[str] = field(default_factory=set)       # "edit", or exact commands, allowed for this session
+    sandbox: bool | None = None  # auto-edit runs unlisted commands in a sandbox; None: config "sandbox" (on)
     _browser_hosts: set[str] = field(default_factory=set, repr=False)  # sites the browser was allowed to show
     rules: list[str] = field(default_factory=list)      # command prefixes that never ask
     hosts: list[str] = field(default_factory=list)      # web hosts that never ask
@@ -217,12 +218,19 @@ class Workspace:
                 yield Path(dirpath) / name
 
     # ---------------------------------------------------------------- approval
-    def _gate(self, kind: str, action: dict, strict: bool = False) -> None:
+    def sandboxing(self) -> bool:
+        """Whether auto-edit may run a command in the OS sandbox instead of asking."""
+        from vesper import sandbox as sb
+
+        return (sb.enabled() if self.sandbox is None else self.sandbox and sb.kind() is not None)
+
+    def _gate(self, kind: str, action: dict, strict: bool = False, sandboxable: bool = False) -> bool:
         """kind: "edit" (write or edit a file), "run" (shell command), "web" (fetch a page) or "mcp"
         (a tool of an MCP server).
 
         Raises ToolError if refused. `strict` actions (see the module docstring) ask whatever
-        the mode, and "always" does not cover them.
+        the mode, and "always" does not cover them. Returns True when a `sandboxable` command
+        is to run in the sandbox without asking (auto-edit mode, no rule covers it).
         """
         command, host = action.get("command", ""), action.get("host", "")
         if kind == "run":
@@ -242,7 +250,11 @@ class Workspace:
         if free and not strict:
             if self.on_auto is not None:
                 self.on_auto(action)
-            return
+            return False
+        if sandboxable and not strict and kind == "run" and self.mode == "auto-edit" and self.sandboxing():
+            if self.on_auto is not None:
+                self.on_auto({**action, "sandboxed": True})
+            return True
         asked = time.monotonic()
         try:
             answer = (self.approve(action) or "no").lower()
@@ -250,9 +262,9 @@ class Workspace:
             self.waited += time.monotonic() - asked
         if answer == "always" and not strict:
             self._remember(kind, command, rule)
-            return
+            return False
         if answer in ("yes", "always"):
-            return
+            return False
         raise ToolError("The user declined this action. Do not retry it; ask what they want instead.")
 
     def _remember(self, kind: str, command: str, rule: str | None) -> None:
@@ -607,7 +619,7 @@ class Workspace:
         except web.WebError as exc:
             raise ToolError(str(exc)) from None
 
-    def run_command(self, command: str, timeout: int = 120, background: bool = False) -> str:
+    def run_command(self, command: str, timeout: int = 120, background: bool = False, sandbox: bool = True) -> str:
         command = (command or "").strip()
         if not command:
             raise ToolError("Empty command.")
@@ -624,27 +636,34 @@ class Workspace:
                             "Ask the user to quit Vesper (Ctrl+D) or stop it from another terminal instead.")
         if background and sum(j.running for j in self.jobs.values()) >= MAX_JOBS:
             raise ToolError(f"{MAX_JOBS} background commands are already running; stop one with command_output first.")
-        self._gate("run", {"tool": "run_command", "command": command, "cwd": str(self.root)},
-                   strict=bool(DANGEROUS_COMMAND.search(command)))
+        boxed = self._gate("run", {"tool": "run_command", "command": command, "cwd": str(self.root)},
+                           strict=bool(DANGEROUS_COMMAND.search(command)), sandboxable=bool(sandbox))
         if background:
-            return self._start_job(command)
-        code, text = self._run(command, timeout)
+            return self._start_job(command, boxed)
+        code, text = self._run(command, timeout, boxed)
         if self.stopped:
             raise ToolError(f"The user stopped this command.\n{_middle(text)}".rstrip())
         if code is None:
             return f"Error: the command did not finish within {timeout} s and was stopped.\n{_middle(text)}".rstrip()
-        text = _middle(text).strip()
-        return f"exit code {code}\n{text}" if text else f"exit code {code} (no output)"
+        hint = ""
+        if boxed:
+            from vesper import sandbox as sb
 
-    def _run(self, command: str, timeout: int) -> tuple[int | None, str]:
+            hint = sb.note(code, text)
+        text = _middle(text).strip()
+        return (f"exit code {code}\n{text}" if text else f"exit code {code} (no output)") + hint
+
+    def _run(self, command: str, timeout: int, boxed: bool = False) -> tuple[int | None, str]:
         """Runs `command` in a shell. Returns (exit code, output); the code is None after a timeout.
 
         Output is read as it arrives so the UI can show it live (`on_output`). The command gets
         its own process group, so a timeout or Ctrl+C stops everything it started.
         """
         posix = os.name == "posix"
+        from vesper import sandbox as sb
+
         proc = subprocess.Popen(
-            command, shell=True, cwd=self.root, stdin=subprocess.DEVNULL,
+            sb.wrap(command, self.root) if boxed else command, shell=not boxed, cwd=self.root, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=posix,
             env={**os.environ, "PAGER": "cat", "GIT_PAGER": "cat", "TERM": "dumb"},
         )
@@ -703,9 +722,9 @@ class Workspace:
         return code, out
 
     # ---------------------------------------------------------------- background commands
-    def _start_job(self, command: str) -> str:
+    def _start_job(self, command: str, boxed: bool = False) -> str:
         number = max(self.jobs, default=0) + 1
-        job = _Job(number, command, self.root)
+        job = _Job(number, command, self.root, boxed)
         self.jobs[number] = job
         time.sleep(JOB_FIRST_LOOK_S)  # a server that fails at once says so in its first lines
         status, out = job.read()
@@ -834,9 +853,9 @@ class Workspace:
             return safe(ws.edit_file, path, old_string, new_string, replace_all)
 
         @tool
-        def run_command(command: str, timeout: int = 120, background: bool = False) -> str:
-            """Run a shell command in the working directory. `timeout` in seconds (max 600). Long output is cut in the middle. background=true for servers and watchers."""
-            return safe(ws.run_command, command, timeout, background)
+        def run_command(command: str, timeout: int = 120, background: bool = False, sandbox: bool = True) -> str:
+            """Run a shell command in the working directory. `timeout` in seconds (max 600). Long output is cut in the middle. background=true for servers and watchers. In auto-edit mode a command may run in a sandbox (writes only in the project, no internet); sandbox=false runs it outside, after asking the user."""
+            return safe(ws.run_command, command, timeout, background, sandbox)
 
         @tool
         def command_output(job: int, stop: bool = False) -> str:
@@ -885,7 +904,7 @@ class Workspace:
 class _Job:
     """A command that runs on after the tool call returns (a dev server, a watcher)."""
 
-    def __init__(self, number: int, command: str, cwd: Path):
+    def __init__(self, number: int, command: str, cwd: Path, boxed: bool = False):
         self.number, self.command, self.started = number, command, time.monotonic()
         self._buf: list[str] = []
         self._size = 0
@@ -894,8 +913,10 @@ class _Job:
         self._lock = threading.Lock()
         posix = os.name == "posix"
         try:
+            from vesper import sandbox as sb
+
             self.proc = subprocess.Popen(
-                command, shell=True, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                sb.wrap(command, cwd) if boxed else command, shell=not boxed, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, start_new_session=posix,
                 env={**os.environ, "PAGER": "cat", "GIT_PAGER": "cat", "TERM": "dumb"},
                 **({} if posix else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}))
