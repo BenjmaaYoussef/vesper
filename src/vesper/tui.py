@@ -1667,9 +1667,10 @@ def attach_mentions(workspace, text: str, out_console) -> tuple[str, list[dict]]
         if Path(path).suffix.lower() in att.IMAGE_TYPES and path not in refs:
             refs.append(path)
     refs = [r for r in refs if r.startswith(("/", "~")) or workspace.resolve(r).exists()]
-    if not refs:
+    out = att.attach(workspace, refs) if refs else att.Attached()
+    att.mentions(workspace, text, out, skip=set(refs))
+    if not out.names and not out.problems:
         return text, []
-    out = att.attach(workspace, refs)
     for name in out.names:
         out_console.print(Text.assemble(("  ⎿  attached ", MUTED), (name, ACCENT)))
     for problem in out.problems:

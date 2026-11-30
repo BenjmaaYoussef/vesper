@@ -456,6 +456,11 @@ class Agent:
                 command = expand(acp.session.workspace.root, text)
                 if command:
                     shown, text = text, command
+            from vesper import attachments as att
+
+            found = att.mentions(acp.session.workspace, shown or text)  # @https://... pages and @Name definitions
+            if found.blocks:
+                shown, text = shown or text, found.message(text)
             acp.session.emit = acp.send_event  # checks and hooks show while they run
             for kind, data in acp.session.ask(text, shown=shown, images=images or None):
                 if acp.cancelled.is_set():

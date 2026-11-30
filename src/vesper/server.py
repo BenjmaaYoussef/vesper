@@ -584,6 +584,7 @@ class Engine:
         from vesper import attachments as att
 
         out = att.attach(workspace, [r for r in refs if isinstance(r, str)][:MAX_ATTACHMENTS])
+        att.mentions(workspace, question, out)  # @https://... pages and @Name definitions
         for img in images[:att.MAX_IMAGES]:
             name = str(img.get("name") or "pasted image")[:120] if isinstance(img, dict) else "image"
             mime = img.get("mime") if isinstance(img, dict) else None
