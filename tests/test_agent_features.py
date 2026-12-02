@@ -230,7 +230,7 @@ def test_fetch_and_search_without_a_network(proj, monkeypatch):
 
     monkeypatch.setattr(web, "_get", get)
     asker = Asker("yes", "always")
-    ws = Workspace(proj, approve=asker, on_rule=lambda key, rule: asker.asked.append((key, rule)))
+    ws = Workspace(proj, approve=asker, on_rule=lambda key, rule: asker.asked.append((key, rule)), fetch_open=True)
     assert "# Install" in ws.web_fetch("example.com/docs")
     assert asker.asked[0]["kind"] == "web" and asker.asked[0]["host"] == "example.com" and asker.asked[0]["rule"] == "example.com"
     first = ws.web_fetch("https://example.com/long")                       # "always": the host becomes a rule
@@ -243,7 +243,7 @@ def test_fetch_and_search_without_a_network(proj, monkeypatch):
         ws.web_fetch("file:///etc/passwd")
     assert not hasattr(ws, "web_search")
     with pytest.raises(ToolError):
-        Workspace(proj).web_fetch("https://example.com/docs")              # nobody to ask: refused
+        Workspace(proj, fetch_open=True).web_fetch("https://example.com/docs")              # nobody to ask: refused
 
 
 def test_search_uses_a_key_when_there_is_one_and_never_fights_a_human_check(monkeypatch):
@@ -574,7 +574,7 @@ def test_the_fixed_part_of_the_prompt_comes_first(proj, tmp_path):
     a, b = prompts.agent_system_prompt(proj), prompts.agent_system_prompt(other)
     shared = len(a) - len(a.split("# Environment")[1]) - len("# Environment")
     assert a[:shared] == b[:shared] and shared > 2500 and str(proj) not in a[:shared]
-    for tool in ("update_tasks", "web_fetch", "edit_file", "change_directory"):
+    for tool in ("update_tasks", "edit_file", "change_directory"):
         assert tool in a
 
 
@@ -679,5 +679,11 @@ def test_the_agent_has_no_web_search_tool(proj):
     from vesper import subagents
 
     assert "web_search" not in {t.name for t in Workspace(proj).tools()}
+    ws = Workspace(proj)
+    assert "web_fetch" not in {t.name for t in ws.tools()}          # only /search opens it
+    with pytest.raises(ToolError, match="/search"):
+        ws.web_fetch("https://example.com")
+    ws.fetch_open = True
+    assert "web_fetch" in {t.name for t in ws.tools()}
     assert "web_search" not in subagents.TOOLS
     assert "web_search" not in prompts.agent_system_prompt(proj).replace("no search tool", "")

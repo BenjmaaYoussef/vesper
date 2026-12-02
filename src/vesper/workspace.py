@@ -123,6 +123,7 @@ def stops_vesper(command: str) -> bool:
 class Workspace:
     root: Path
     approve: Approver = _deny_all
+    fetch_open: bool = False  # web_fetch exists only during a /search turn
     mode: str = "ask"  # ask | auto-edit (edits run without asking) | yolo (nothing asks) | plan (read only)
     on_cwd: Callable[[Path], None] | None = None        # the working directory changed
     on_auto: Callable[[dict], None] | None = None       # an edit or command ran without asking
@@ -556,6 +557,8 @@ class Workspace:
     def web_fetch(self, url: str, offset: int = 0) -> str:
         from vesper import webtools as web
 
+        if not self.fetch_open:
+            raise ToolError("Fetching pages is only available while answering a /search.")
         try:
             url = web.check_url(url)
             self._gate("web", {"tool": "web_fetch", "url": url, "host": web.host_of(url)})
@@ -870,7 +873,9 @@ class Workspace:
             return safe(ws.web_fetch, url, offset)
 
         builtin = [list_files, read_file, glob, grep, change_directory, write_file, edit_file,
-                   run_command, command_output, update_tasks, remember, web_fetch]
+                   run_command, command_output, update_tasks, remember]
+        if ws.fetch_open:
+            builtin.append(web_fetch)
         from vesper import browser as br
 
         if br.find_binary() is not None:
