@@ -47,8 +47,8 @@ such as cat. Read a file before you change it, and only the part you need of a l
 neither unless the user asked for a change.
 - run_command is for tests, builds, git, package managers and scripts, not for reading or \
 editing files.
-- web_search and web_fetch are for what is not on this computer: documentation, an error \
-message, current facts.
+- web_fetch reads a page you have the address of: documentation, an error message. You have \
+no search tool; the user searches the web with /search.
 - When you need several independent things, ask for them in one step (three read_file calls \
 together, not one after another). Never repeat a call whose result you already have. If a tool \
 returns an error, read it and try a different approach.
@@ -111,12 +111,6 @@ COMPACT_PROMPT = (
     "which files were read or changed (with paths) and what changed, commands that were run and "
     "what they showed, problems found, and what is still to do. Use short bullet points, at "
     "most 300 words. Do not address the user and do not add anything that is not in the text."
-)
-
-SEARCH_SCOPE_PROMPT = (
-    "Vesper is a coding agent. Decide whether the web search query below is about software work: programming, "
-    "code, libraries, tools, errors, APIs, databases, devops, computers or technology used to build software. "
-    "Reply with one word: yes or no."
 )
 
 TITLE_PROMPT = (

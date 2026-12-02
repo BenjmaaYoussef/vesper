@@ -92,15 +92,3 @@ def test_settings_api_saves_and_checks_the_small_model(client):
     assert client.post("/api/settings", json={"small_provider": "nope"}).status_code == 400
     r = client.post("/api/settings", json={"small_provider": "", "small_model": ""})
     assert r.json()["settings"]["small_provider"] == ""
-
-
-def test_search_scope_check_refuses_only_when_the_model_says_no(tmp_path):
-    s, store = session(tmp_path)
-    s.small_llm = FakeListChatModel(responses=["No", "yes", "<think>hm</think>no."])
-    assert not s.is_coding_query("who is the best footballer")
-    assert s.is_coding_query("python asyncio gather timeout")
-    assert not s.is_coding_query("best pasta recipe")
-    s.small_llm = Broken(responses=["x"])
-    s._llm = Broken(responses=["x"])
-    assert s.is_coding_query("anything")  # cannot ask: the search goes ahead
-    store.close()

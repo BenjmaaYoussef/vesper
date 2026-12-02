@@ -6,7 +6,7 @@ cannot fill the model's context.
 
 Search uses the Brave Search API when BRAVE_API_KEY is set, Tavily when TAVILY_API_KEY is
 set, and DuckDuckGo's HTML page otherwise. The /search command alone uses LangSearch (LANGSEARCH_API_KEY);
-the agent's web_search tool never does. DuckDuckGo needs no key but sometimes asks
+the agent has no search tool. DuckDuckGo needs no key but sometimes asks
 automated clients to prove they are human; Vesper does not try to get around that and says
 how to set a key instead.
 """
@@ -31,7 +31,7 @@ TAVILY_URL = "https://api.tavily.com/search"
 LANGSEARCH_URL = "https://api.langsearch.com/v1/web-search"
 NO_KEYLESS_SEARCH = ("Web search is not available right now: the search page asked for a human check. "
                      "Tell the user they can add BRAVE_API_KEY or TAVILY_API_KEY to ~/.vesper/.env for reliable "
-                     "search. Meanwhile use web_fetch on an address you know.")
+                     "search.")
 SKIP = {"script", "style", "noscript", "svg", "template", "iframe", "nav", "footer", "form", "head", "aside", "button"}
 MAIN = {"main", "article"}
 MIN_MAIN_CHARS = 400  # a <main> shorter than this is not the whole story: keep the full page

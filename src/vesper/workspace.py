@@ -611,14 +611,6 @@ class Workspace:
         except web.WebError as exc:
             raise ToolError(str(exc)) from None
 
-    def web_search(self, query: str) -> str:
-        from vesper import webtools as web
-
-        try:
-            return web.search(query)
-        except web.WebError as exc:
-            raise ToolError(str(exc)) from None
-
     def run_command(self, command: str, timeout: int = 120, background: bool = False, sandbox: bool = True) -> str:
         command = (command or "").strip()
         if not command:
@@ -877,13 +869,8 @@ class Workspace:
             """Read a web page as text. `offset` continues a long page."""
             return safe(ws.web_fetch, url, offset)
 
-        @tool
-        def web_search(query: str) -> str:
-            """Search the web. Returns titles, addresses and snippets; read a result with web_fetch."""
-            return safe(ws.web_search, query)
-
         builtin = [list_files, read_file, glob, grep, change_directory, write_file, edit_file,
-                   run_command, command_output, update_tasks, remember, web_fetch, web_search]
+                   run_command, command_output, update_tasks, remember, web_fetch]
         from vesper import browser as br
 
         if br.find_binary() is not None:

@@ -315,11 +315,11 @@ rule for that one tool. When the servers offer many tools, the model gets two sm
 
 ### The web
 
-`web_fetch` reads a page as plain text and `web_search` looks things up, for documentation,
-an error message or anything else that is not on your computer. In `ask` mode Vesper asks
+`web_fetch` reads a page as plain text, for documentation, an error message or anything
+else that is not on your computer. The agent has no search tool: only you search, with `/search`. In `ask` mode Vesper asks
 before it reads a site for the first time. Search works without a key through DuckDuckGo,
 which sometimes asks automated clients for a human check; Vesper does not try to get around
-that. `/search TEXT` searches the web with LangSearch (`LANGSEARCH_API_KEY`, set with `/search key`) and answers with sources; only that command uses LangSearch, never the agent's `web_search` tool. For reliable search put a `BRAVE_API_KEY` or `TAVILY_API_KEY` in `~/.vesper/.env`.
+that. `/search TEXT` searches the web with LangSearch (`LANGSEARCH_API_KEY`, set with `/search key`) and answers any question with sources; it is the only way the web is searched. For reliable search put a `BRAVE_API_KEY` or `TAVILY_API_KEY` in `~/.vesper/.env`.
 
 ### A browser for web apps
 
@@ -719,7 +719,7 @@ Found a security problem? Please report it privately, see [SECURITY.md](SECURITY
                                  │  LangGraph create_agent loop
                                  ▼
                workspace.Workspace: list_files, read_file, glob, grep, web_fetch,
-               web_search, change_directory, write_file, edit_file, run_command,
+               change_directory, write_file, edit_file, run_command,
                command_output, update_tasks, and the tools of MCP servers (mcp.py)
                                  │
                                  ▼

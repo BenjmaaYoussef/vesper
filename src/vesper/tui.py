@@ -123,7 +123,7 @@ SLASH = {
     "/keys": "the prompt's key bindings and the file that changes them",
     "/schedule": "prompts that run on a schedule: /schedule add NAME --at \"weekdays 09:00\" PROMPT, /schedule run NAME",
     "/theme": "change the colors: /theme lists them, /theme dusk picks one",
-    "/search": "search the web for coding questions, with sources (/search TEXT, /search key)",
+    "/search": "search the web for any question, with sources (/search TEXT, /search key)",
     "/fallback": "switch models by itself when one runs out of credits (/fallback on, /fallback off, /fallback list)",
     "/small": "a cheaper model for summaries and chat titles (/small ollama llama3.2, /small off)",
     "/check": "tests or lint that run after Vesper edits files; failures go back to it (/check pytest -q, /check off)",
@@ -1053,12 +1053,6 @@ class App:
             self._search_key_asked = True
             note("/search uses LangSearch and needs a key. Press Enter to skip.")
             ask_search_key()
-        with console.status("Checking the question", spinner="dots"):
-            on_topic = self.session.is_coding_query(arg)
-        if not on_topic:
-            note("Vesper is a coding agent, so /search only answers coding questions. Try asking about code, "
-                 "a library, an error or a tool.", WARN)
-            return
         with console.status("Searching the web", spinner="dots"):
             try:
                 results = web.search(arg, limit=8, langsearch=True)
