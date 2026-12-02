@@ -283,12 +283,16 @@ def test_langsearch_is_used_first_when_keyed(monkeypatch):
     monkeypatch.setattr(web, "_get", get)
     monkeypatch.setenv("BRAVE_API_KEY", "b-key")
     monkeypatch.setenv("LANGSEARCH_API_KEY", "l-key")
-    assert web.search("q") == "1. Lang hit\n   https://l.example\n   Long summary."
+    assert web.search("q", langsearch=True) == "1. Lang hit\n   https://l.example\n   Long summary."
     url, headers, data = calls[-1]
     assert url == web.LANGSEARCH_URL and headers["Authorization"] == "Bearer l-key" and json.loads(data)["query"] == "q"
+    calls.clear()
+    with pytest.raises(web.WebError):  # without the flag (the agent's tool) LangSearch is never called
+        web.search("q")
+    assert all("langsearch" not in c[0] for c in calls)
     monkeypatch.setattr(web, "_get", lambda *a, **k: ("application/json", "not json"))
     with pytest.raises(web.WebError, match="could not be read"):
-        web.search("q")
+        web.search("q", langsearch=True)
 
 
 def test_page_text_prefers_the_main_part():
