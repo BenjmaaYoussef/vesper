@@ -324,11 +324,11 @@ that. `/search TEXT` searches the web with LangSearch (`LANGSEARCH_API_KEY`, set
 ### A browser for web apps
 
 When a Chrome-family browser is installed (Chrome, Chromium, Edge, Brave, or one that
-Playwright downloaded), Vesper gets a `browser` tool. It opens a page in a headless window
+Playwright downloaded), Vesper gets a `browser` tool, but only while it answers a
+`/search`; otherwise the agent has no browser. It opens a page in a headless window
 with a fresh profile, reads the page's text with its buttons, links and fields numbered,
 clicks and types by number, and goes back. Each result lists uncaught errors, console
-errors and failed requests, so Vesper can start your dev server, try the page and fix what
-breaks. It asks before it opens a site for the first time, does not click or type in `plan`
+errors and failed requests, so a `/search` answer can read pages that need clicks. It asks before it opens a site for the first time, does not click or type in `plan`
 mode, and closes the browser after five idle minutes. It is tested on macOS and Linux; on
 Windows it may not start yet. Set `VESPER_BROWSER` to pick a
 browser binary.

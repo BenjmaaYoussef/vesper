@@ -6,7 +6,7 @@ cannot fill the model's context.
 
 Search uses the Brave Search API when BRAVE_API_KEY is set, Tavily when TAVILY_API_KEY is
 set, and DuckDuckGo's HTML page otherwise. The /search command alone uses LangSearch (LANGSEARCH_API_KEY);
-the agent has no search tool, and its web_fetch exists only during /search. DuckDuckGo needs no key but sometimes asks
+the agent has no search tool, and its web_fetch and browser exist only during /search. DuckDuckGo needs no key but sometimes asks
 automated clients to prove they are human; Vesper does not try to get around that and says
 how to set a key instead.
 """

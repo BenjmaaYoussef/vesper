@@ -123,7 +123,7 @@ def stops_vesper(command: str) -> bool:
 class Workspace:
     root: Path
     approve: Approver = _deny_all
-    fetch_open: bool = False  # web_fetch exists only during a /search turn
+    web_open: bool = False  # web_fetch and browser exist only during a /search turn
     mode: str = "ask"  # ask | auto-edit (edits run without asking) | yolo (nothing asks) | plan (read only)
     on_cwd: Callable[[Path], None] | None = None        # the working directory changed
     on_auto: Callable[[dict], None] | None = None       # an edit or command ran without asking
@@ -557,7 +557,7 @@ class Workspace:
     def web_fetch(self, url: str, offset: int = 0) -> str:
         from vesper import webtools as web
 
-        if not self.fetch_open:
+        if not self.web_open:
             raise ToolError("Fetching pages is only available while answering a /search.")
         try:
             url = web.check_url(url)
@@ -577,6 +577,8 @@ class Workspace:
         if action == "close":
             br.shutdown()
             return "The browser is closed."
+        if not self.web_open:
+            raise ToolError("The browser is only available while answering a /search.")
         if action in ("click", "type") and self.mode == "plan":
             raise ToolError("Plan mode is on: the browser can open and read pages, but not click or type.")
         try:
@@ -874,11 +876,11 @@ class Workspace:
 
         builtin = [list_files, read_file, glob, grep, change_directory, write_file, edit_file,
                    run_command, command_output, update_tasks, remember]
-        if ws.fetch_open:
+        if ws.web_open:
             builtin.append(web_fetch)
         from vesper import browser as br
 
-        if br.find_binary() is not None:
+        if ws.web_open and br.find_binary() is not None:
             @tool
             def browser(action: str, url: str = "", target: int = 0, text: str = "", offset: int = 0) -> str:
                 """Drive a headless browser: action open (url), read (offset), click (target), type (target, text; end with \\n to press Enter), back or close. Returns page text, numbered elements and page errors."""

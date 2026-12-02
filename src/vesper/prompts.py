@@ -48,7 +48,7 @@ neither unless the user asked for a change.
 - run_command is for tests, builds, git, package managers and scripts, not for reading or \
 editing files.
 - You have no tool to search the web or read pages. The user runs /search, and only then do you \
-get web_fetch, to read a result in full when its snippet is not enough.
+get web_fetch (and browser, when installed), to read a result in full when its snippet is not enough.
 - When you need several independent things, ask for them in one step (three read_file calls \
 together, not one after another). Never repeat a call whose result you already have. If a tool \
 returns an error, read it and try a different approach.

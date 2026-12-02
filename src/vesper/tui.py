@@ -1067,11 +1067,11 @@ class App:
                   "in one sentence. Then end with a blank line and \"Sources:\", followed by one line per result you actually "
                   "used, as \"- Title (https://link)\". Never write the link as a number, never start with \"Based on the search results\", use web_fetch on a result only if its snippet is not enough, and do not mention tools, functions or how to search further.")
         console.print()
-        self.session.workspace.fetch_open = True  # web_fetch complements /search and exists only for this turn
+        self.session.workspace.web_open = True  # web_fetch complements /search and exists only for this turn
         try:
             self.run_turn(prompt, shown=f"/search {arg}")
         finally:
-            self.session.workspace.fetch_open = False
+            self.session.workspace.web_open = False
         console.print()
 
     def telegram(self, arg: str) -> None:

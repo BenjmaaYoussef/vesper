@@ -81,7 +81,7 @@ def test_a_helper_cannot_change_anything(tmp_path):
     child = subagents._helper_workspace(s.workspace)
     names = {t.name for t in child.tools() if t.name in subagents.TOOLS}
     assert names == set(subagents.TOOLS) - {"web_fetch"} and "write_file" not in names  # fetch only during /search
-    s.workspace.fetch_open = True
+    s.workspace.web_open = True
     assert "web_fetch" in {t.name for t in subagents._helper_workspace(s.workspace).tools()}
     list(s.ask("find alpha and beta"))
     assert not (tmp_path / "x").exists()
@@ -112,7 +112,7 @@ def test_the_agent_is_told_how_to_use_helpers(tmp_path):
 def test_a_helper_never_waits_for_an_approval(tmp_path):
     s, _ = _session(tmp_path)
     s.workspace.mode = "ask"
-    s.workspace.fetch_open = True
+    s.workspace.web_open = True
     asked = []
     s.workspace.approve = lambda action: asked.append(action) or "yes"
     child = subagents._helper_workspace(s.workspace)
