@@ -113,6 +113,12 @@ COMPACT_PROMPT = (
     "most 300 words. Do not address the user and do not add anything that is not in the text."
 )
 
+SEARCH_SCOPE_PROMPT = (
+    "Vesper is a coding agent. Decide whether the web search query below is about software work: programming, "
+    "code, libraries, tools, errors, APIs, databases, devops, computers or technology used to build software. "
+    "Reply with one word: yes or no."
+)
+
 TITLE_PROMPT = (
     "Write a title of at most six words for a conversation that starts with the user's message "
     "below. Name the task, not the user. No quotes, no final period, no emoji. Reply with the title only."
