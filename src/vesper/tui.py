@@ -40,6 +40,7 @@ from rich.text import Text
 from vesper import __version__
 from vesper.onboarding import (
     ask_key,
+    ask_search_key,
     first_run,
     home,
     load_config,
@@ -122,6 +123,7 @@ SLASH = {
     "/keys": "the prompt's key bindings and the file that changes them",
     "/schedule": "prompts that run on a schedule: /schedule add NAME --at \"weekdays 09:00\" PROMPT, /schedule run NAME",
     "/theme": "change the colors: /theme lists them, /theme dusk picks one",
+    "/search": "search the web and get an answer with sources: /search TEXT; /search key sets the search key",
     "/fallback": "switch models by itself when one runs out of credits (/fallback on, /fallback off, /fallback list)",
     "/small": "a cheaper model for summaries and chat titles (/small ollama llama3.2, /small off)",
     "/check": "tests or lint that run after Vesper edits files; failures go back to it (/check pytest -q, /check off)",
@@ -147,7 +149,7 @@ HELP_GROUPS = [
     ("Model", ["/model", "/key", "/small", "/fallback", "/think"]),
     ("How Vesper works", ["/plan", "/mode", "/check", "/diagnostics", "/hooks", "/memory", "/git", "/cd", "/permissions", "/mcp", "/status"]),
     ("Look", ["/theme", "/verbose", "/vim", "/keys"]),
-    ("Elsewhere", ["/telegram", "/schedule", "/app"]),
+    ("Elsewhere", ["/search", "/telegram", "/schedule", "/app"]),
 ]
 SHORTCUTS = [
     ("@path", "attach a file, folder or image (@\"path with spaces\"); dropping an image file works too"),
@@ -1036,6 +1038,36 @@ class App:
         note("You are already inside Vesper, so just type what you want done. Commands that start with "
              "`vesper` are for a normal terminal window; to run one from here, put ! in front: !" + line)
 
+    def search(self, arg: str) -> None:
+        """/search TEXT: search the web, then have the model answer from the results."""
+        from vesper import webtools as web
+
+        arg = arg.strip()
+        if arg.lower() == "key":
+            ask_search_key()
+            return
+        if not arg:
+            note("Type /search and what to look up, for example /search latest python release.", WARN)
+            return
+        if not any(os.getenv(k) for k in ("LANGSEARCH_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY")):
+            note("Search needs a key to be reliable. Press Enter to skip.")
+            ask_search_key()
+        with console.status("Searching the web", spinner="dots"):
+            try:
+                results = web.search(arg, limit=8)
+            except web.WebError as exc:
+                results = None
+                error = str(exc)
+        if results is None:
+            note(f"Search failed: {error}", WARN)
+            return
+        prompt = (f"The user ran /search with this query: {arg}\n\nWeb search results (numbered, with links):\n{results}\n\n"
+                  "Answer the query from these results. Be direct, cite sources by their number and link, and say so when the "
+                  "results do not settle it. Use web_fetch on a result only if its snippet is not enough.")
+        console.print()
+        self.run_turn(prompt, shown=f"/search {arg}")
+        console.print()
+
     def telegram(self, arg: str) -> None:
         from vesper import telegram as tg
 
@@ -1557,6 +1589,8 @@ class App:
             self.schedule(arg)
         elif cmd == "/telegram":
             self.telegram(arg)
+        elif cmd == "/search":
+            self.search(arg)
         elif cmd == "/permissions":
             self.permissions(arg)
         elif cmd == "/mcp":

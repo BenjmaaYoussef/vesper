@@ -261,6 +261,7 @@ def test_search_uses_a_key_when_there_is_one_and_never_fights_a_human_check(monk
     monkeypatch.setattr(web, "_get", get)
     monkeypatch.delenv("BRAVE_API_KEY", raising=False)
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    monkeypatch.delenv("LANGSEARCH_API_KEY", raising=False)
     with pytest.raises(web.WebError, match="BRAVE_API_KEY"):
         web.search("anything")
     monkeypatch.setenv("TAVILY_API_KEY", "t-key")
@@ -269,6 +270,25 @@ def test_search_uses_a_key_when_there_is_one_and_never_fights_a_human_check(monk
     monkeypatch.setenv("BRAVE_API_KEY", "b-key")
     assert web.search("two words") == "1. Brave hit\n   https://b.example\n   From Brave."
     assert calls[-1][1]["X-Subscription-Token"] == "b-key" and calls[-1][0].endswith("q=two+words") and "b-key" not in calls[-1][0]
+
+
+def test_langsearch_is_used_first_when_keyed(monkeypatch):
+    calls = []
+
+    def get(url, headers=None, data=None):
+        calls.append((url, headers, data))
+        return "application/json", json.dumps({"code": 200, "data": {"webPages": {"value": [
+            {"name": "Lang <b>hit</b>", "url": "https://l.example", "snippet": "short", "summary": "Long  summary."}]}}})
+
+    monkeypatch.setattr(web, "_get", get)
+    monkeypatch.setenv("BRAVE_API_KEY", "b-key")
+    monkeypatch.setenv("LANGSEARCH_API_KEY", "l-key")
+    assert web.search("q") == "1. Lang hit\n   https://l.example\n   Long summary."
+    url, headers, data = calls[-1]
+    assert url == web.LANGSEARCH_URL and headers["Authorization"] == "Bearer l-key" and json.loads(data)["query"] == "q"
+    monkeypatch.setattr(web, "_get", lambda *a, **k: ("application/json", "not json"))
+    with pytest.raises(web.WebError, match="could not be read"):
+        web.search("q")
 
 
 def test_page_text_prefers_the_main_part():

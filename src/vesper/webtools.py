@@ -4,7 +4,7 @@ Standard library only. Pages come back as readable text (no tags, scripts or sty
 main part of the page when it marks one) and are cut to a fixed size, so a large page
 cannot fill the model's context.
 
-Search uses the Brave Search API when BRAVE_API_KEY is set, Tavily when TAVILY_API_KEY is
+Search uses LangSearch when LANGSEARCH_API_KEY is set, the Brave Search API when BRAVE_API_KEY is set, Tavily when TAVILY_API_KEY is
 set, and DuckDuckGo's HTML page otherwise. DuckDuckGo needs no key but sometimes asks
 automated clients to prove they are human; Vesper does not try to get around that and says
 how to set a key instead.
@@ -27,8 +27,9 @@ USER_AGENT = "Mozilla/5.0 (compatible; Vesper)"
 SEARCH_URL = "https://html.duckduckgo.com/html/?q="
 BRAVE_URL = "https://api.search.brave.com/res/v1/web/search?count={n}&q="
 TAVILY_URL = "https://api.tavily.com/search"
+LANGSEARCH_URL = "https://api.langsearch.com/v1/web-search"
 NO_KEYLESS_SEARCH = ("Web search is not available right now: the search page asked for a human check. "
-                     "Tell the user they can add BRAVE_API_KEY or TAVILY_API_KEY to ~/.vesper/.env for reliable "
+                     "Tell the user they can add LANGSEARCH_API_KEY, BRAVE_API_KEY or TAVILY_API_KEY to ~/.vesper/.env for reliable "
                      "search. Meanwhile use web_fetch on an address you know.")
 SKIP = {"script", "style", "noscript", "svg", "template", "iframe", "nav", "footer", "form", "head", "aside", "button"}
 MAIN = {"main", "article"}
@@ -192,8 +193,16 @@ def parse_results(page: str, limit: int) -> list[dict]:
 
 def _api_results(query: str, limit: int) -> list[dict] | None:
     """Results from a search API the user has a key for, or None when no key is set."""
-    brave, tavily = os.getenv("BRAVE_API_KEY"), os.getenv("TAVILY_API_KEY")
+    lang, brave, tavily = os.getenv("LANGSEARCH_API_KEY"), os.getenv("BRAVE_API_KEY"), os.getenv("TAVILY_API_KEY")
     try:
+        if lang:
+            _, body = _get(LANGSEARCH_URL, {"Authorization": f"Bearer {lang}", "Content-Type": "application/json"},
+                           json.dumps({"query": query, "count": limit, "summary": True}).encode())
+            data = json.loads(body).get("data") or {}
+            rows = (data.get("webPages") or {}).get("value") or []
+            return [{"title": _plain(r.get("name", "")), "url": r.get("url", ""),
+                     "snippet": " ".join(str(r.get("summary") or r.get("snippet") or "").split())[:600]}
+                    for r in rows[:limit] if r.get("url")]
         if brave:
             _, body = _get(BRAVE_URL.format(n=limit) + urllib.parse.quote_plus(query),
                            {"X-Subscription-Token": brave, "Accept": "application/json"})
