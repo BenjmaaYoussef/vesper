@@ -1049,7 +1049,9 @@ class App:
         if not arg:
             note("Type /search and what to look up, for example /search latest python release.", WARN)
             return
-        if not any(os.getenv(k) for k in ("LANGSEARCH_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY")):
+        keyed = any(os.getenv(k) for k in ("LANGSEARCH_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY"))
+        if not keyed and not getattr(self, "_search_key_asked", False):  # once per session; /search key asks again
+            self._search_key_asked = True
             note("Search needs a key to be reliable. Press Enter to skip.")
             ask_search_key()
         with console.status("Searching the web", spinner="dots"):
