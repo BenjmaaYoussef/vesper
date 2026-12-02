@@ -42,7 +42,7 @@ from langchain_core.messages import (
 )
 
 from vesper.attachments import human_content, without_images
-from vesper.prompts import COMPACT_PROMPT, TITLE_PROMPT, agent_system_prompt
+from vesper.prompts import COMPACT_PROMPT, SEARCH_SCOPE_PROMPT, TITLE_PROMPT, agent_system_prompt
 from vesper.store import Store, new_id
 from vesper.workspace import Workspace
 
@@ -1029,6 +1029,19 @@ class Session:
             return ""
         self.rename(title)
         return title
+
+    def is_coding_query(self, query: str) -> bool:
+        """True unless the models say a web search query has nothing to do with software. When
+        they cannot be asked, the search goes ahead."""
+        prompt = [SystemMessage(SEARCH_SCOPE_PROMPT), HumanMessage(query[:500])]
+        for llm in [m for m in (self.small_llm, self._llm) if m is not None]:
+            try:
+                answer = split_thinking(text_of(llm.invoke(prompt).content))[1].strip().lower()
+            except Exception as exc:  # noqa: BLE001 - try the main model, then let the search run
+                self._log("error", detail={"error": f"search scope: {type(exc).__name__}: {exc}"[:2000]})
+                continue
+            return not answer.startswith("no")
+        return True
 
     def rename(self, title: str) -> None:
         self.title = " ".join(title.split())[:80]

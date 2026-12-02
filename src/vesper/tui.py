@@ -123,7 +123,7 @@ SLASH = {
     "/keys": "the prompt's key bindings and the file that changes them",
     "/schedule": "prompts that run on a schedule: /schedule add NAME --at \"weekdays 09:00\" PROMPT, /schedule run NAME",
     "/theme": "change the colors: /theme lists them, /theme dusk picks one",
-    "/search": "search the web and answer with sources (/search TEXT, /search key)",
+    "/search": "search the web for coding questions, with sources (/search TEXT, /search key)",
     "/fallback": "switch models by itself when one runs out of credits (/fallback on, /fallback off, /fallback list)",
     "/small": "a cheaper model for summaries and chat titles (/small ollama llama3.2, /small off)",
     "/check": "tests or lint that run after Vesper edits files; failures go back to it (/check pytest -q, /check off)",
@@ -1049,14 +1049,19 @@ class App:
         if not arg:
             note("Type /search and what to look up, for example /search latest python release.", WARN)
             return
-        keyed = any(os.getenv(k) for k in ("LANGSEARCH_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY"))
-        if not keyed and not getattr(self, "_search_key_asked", False):  # once per session; /search key asks again
+        if not os.getenv("LANGSEARCH_API_KEY") and not getattr(self, "_search_key_asked", False):  # once per session; /search key asks again
             self._search_key_asked = True
-            note("Search needs a key to be reliable. Press Enter to skip.")
+            note("/search uses LangSearch and needs a key. Press Enter to skip.")
             ask_search_key()
+        with console.status("Checking the question", spinner="dots"):
+            on_topic = self.session.is_coding_query(arg)
+        if not on_topic:
+            note("Vesper is a coding agent, so /search only answers coding questions. Try asking about code, "
+                 "a library, an error or a tool.", WARN)
+            return
         with console.status("Searching the web", spinner="dots"):
             try:
-                results = web.search(arg, limit=8)
+                results = web.search(arg, limit=8, langsearch=True)
             except web.WebError as exc:
                 results = None
                 error = str(exc)
@@ -1064,8 +1069,9 @@ class App:
             note(f"Search failed: {error}", WARN)
             return
         prompt = (f"The user ran /search with this query: {arg}\n\nWeb search results (numbered, with links):\n{results}\n\n"
-                  "Answer the query from these results. Be direct, cite sources by their number and link, and say so when the "
-                  "results do not settle it. Use web_fetch on a result only if its snippet is not enough.")
+                  "Answer the query directly and concisely from these results, in plain prose. If they do not settle it, say so "
+                  "in one sentence. Then end with a blank line and \"Sources:\", followed by one line per result you actually "
+                  "used, as \"- Title (https://link)\". Never write the link as a number, never start with \"Based on the search results\", and do not mention tools, functions or how to search further.")
         console.print()
         self.run_turn(prompt, shown=f"/search {arg}")
         console.print()
