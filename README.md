@@ -315,11 +315,18 @@ rule for that one tool. When the servers offer many tools, the model gets two sm
 
 ### The web
 
-The agent cannot search the web or read pages on its own. You run `/search`, and during
-that answer only, it also gets `web_fetch`, which reads a result as plain text. In `ask` mode Vesper asks
-before it reads a site for the first time. Search works without a key through DuckDuckGo,
-which sometimes asks automated clients for a human check; Vesper does not try to get around
-that. `/search TEXT` searches the web with LangSearch (`LANGSEARCH_API_KEY`, set with `/search key`) and answers any question with sources; it is the only way the web is searched. For reliable search put a `BRAVE_API_KEY` or `TAVILY_API_KEY` in `~/.vesper/.env`.
+Vesper is a coding agent, and it stays one. It turns down requests that have nothing to do
+with software (a recipe, a poem, trivia), also when they ask for the answer in a file, and
+it never goes to the web by itself: it has no search tool, and it reads pages only while it
+answers a `/search`.
+
+Searching is yours to start: `/search TEXT` searches the web for anything, coding or not,
+and answers with a list of sources. During that answer only, Vesper may also read a result
+in full with `web_fetch` (in `ask` mode it asks before it reads a site for the first time).
+It uses LangSearch (`LANGSEARCH_API_KEY`, set with `/search key`); without that key it falls
+back to a `BRAVE_API_KEY` or `TAVILY_API_KEY` in `~/.vesper/.env`, then to DuckDuckGo,
+which sometimes asks automated clients for a human check that Vesper does not try to get
+around.
 
 ### A browser for web apps
 
@@ -718,7 +725,8 @@ Found a security problem? Please report it privately, see [SECURITY.md](SECURITY
           └──────────────── coder.Session ─────────────────────────────┘
                                  │  LangGraph create_agent loop
                                  ▼
-               workspace.Workspace: list_files, read_file, glob, grep, change_directory, write_file, edit_file, run_command,
+               workspace.Workspace: list_files, read_file, glob, grep,
+               change_directory, write_file, edit_file, run_command,
                command_output, update_tasks, and the tools of MCP servers (mcp.py)
                                  │
                                  ▼

@@ -178,13 +178,16 @@ def test_no_browser_no_tool(tmp_path, monkeypatch):
     assert "browser" not in [t.name for t in Workspace(tmp_path, web_open=True).tools()]
 
 
-def test_the_browser_exists_only_during_a_search(tmp_path, fake):
+def test_outside_search_the_browser_stays_on_localhost(tmp_path, fake):
     ws = Workspace(tmp_path, mode="yolo")
-    assert "browser" not in [t.name for t in ws.tools()]
-    with pytest.raises(ToolError, match="/search"):
-        ws.browser("open", "localhost:3000")
-    ws.web_open = True
-    assert "browser" in [t.name for t in ws.tools()]
+    tool = next(t for t in ws.tools() if t.name == "browser")  # for testing local web apps
+    assert "Page: Fake | http://localhost:3000" in tool.invoke({"action": "open", "url": "http://localhost:3000"})
+    with pytest.raises(ToolError, match="local dev servers"):
+        ws.browser("open", "https://example.com")
+    out = tool.invoke({"action": "click", "target": 9})  # a link out to the web is left at once
+    assert "stays on localhost" in out and fake.calls[-1] == ("open", "about:blank")
+    ws.web_open = True  # during /search any site
+    assert "example.com" in ws.browser("open", "https://example.com")
 
 
 # ---------------------------------------------------------------- a real browser, when installed

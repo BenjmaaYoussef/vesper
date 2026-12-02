@@ -119,11 +119,17 @@ def stops_vesper(command: str) -> bool:
     return any(re.search(rf"\bkill\b[^;&|]*(?<![\w-]){pid}\b", command) for pid in pids)
 
 
+def _local_host(host: str) -> bool:
+    """A dev server on this computer, which the browser may open outside /search."""
+    host = (host or "").lower().strip("[]")
+    return host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or host.endswith(".localhost")
+
+
 @dataclass
 class Workspace:
     root: Path
     approve: Approver = _deny_all
-    web_open: bool = False  # web_fetch and browser exist only during a /search turn
+    web_open: bool = False  # web_fetch, and the browser beyond localhost, exist only during a /search turn
     mode: str = "ask"  # ask | auto-edit (edits run without asking) | yolo (nothing asks) | plan (read only)
     on_cwd: Callable[[Path], None] | None = None        # the working directory changed
     on_auto: Callable[[dict], None] | None = None       # an edit or command ran without asking
@@ -577,13 +583,13 @@ class Workspace:
         if action == "close":
             br.shutdown()
             return "The browser is closed."
-        if not self.web_open:
-            raise ToolError("The browser is only available while answering a /search.")
         if action in ("click", "type") and self.mode == "plan":
             raise ToolError("Plan mode is on: the browser can open and read pages, but not click or type.")
         try:
             if action == "open":
                 url = web.check_url(url)
+                if not self.web_open and not _local_host(web.host_of(url)):
+                    raise ToolError("Outside /search the browser opens only local dev servers (localhost, 127.0.0.1).")
                 self._gate("web", {"tool": "browser", "url": url, "host": web.host_of(url)})
                 self._browser_hosts.add(web.host_of(url))
                 b = br.get()
@@ -603,6 +609,9 @@ class Workspace:
             if now and not now.startswith(("http://", "https://", "about:")):
                 b.open("about:blank")
                 raise ToolError("The page went to an address that is not http or https; it was left.")
+            if host and not self.web_open and not _local_host(host):  # a link led out to the web
+                b.open("about:blank")
+                raise ToolError("The page went to a site on the web; outside /search the browser stays on localhost.")
             if host and host not in self._browser_hosts:  # a click or a form led to another site
                 try:
                     self._gate("web", {"tool": "browser", "url": now, "host": host})
@@ -841,7 +850,7 @@ class Workspace:
 
         @tool
         def write_file(path: str, content: str) -> str:
-            """Create a file or replace its whole content. Use edit_file to change part of a file."""
+            """Create a file or replace its whole content. Use edit_file to change part of a file. Only for software work (code, config, tests, program data, docs about software), never for recipes, stories or other non-software content."""
             return safe(ws.write_file, path, content)
 
         @tool
@@ -880,7 +889,7 @@ class Workspace:
             builtin.append(web_fetch)
         from vesper import browser as br
 
-        if ws.web_open and br.find_binary() is not None:
+        if br.find_binary() is not None:  # localhost always; any site during /search
             @tool
             def browser(action: str, url: str = "", target: int = 0, text: str = "", offset: int = 0) -> str:
                 """Drive a headless browser: action open (url), read (offset), click (target), type (target, text; end with \\n to press Enter), back or close. Returns page text, numbered elements and page errors."""
