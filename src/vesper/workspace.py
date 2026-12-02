@@ -844,7 +844,7 @@ class Workspace:
 
         @tool
         def write_file(path: str, content: str) -> str:
-            """Create a file or replace its whole content. Use edit_file to change part of a file."""
+            """Create a file or replace its whole content. Use edit_file to change part of a file. Only for software work (code, config, tests, program data, docs about software), never for recipes, stories or other non-software content."""
             return safe(ws.write_file, path, content)
 
         @tool
@@ -877,13 +877,8 @@ class Workspace:
             """Read a web page as text. `offset` continues a long page."""
             return safe(ws.web_fetch, url, offset)
 
-        @tool
-        def web_search(query: str) -> str:
-            """Search the web. Returns titles, addresses and snippets; read a result with web_fetch."""
-            return safe(ws.web_search, query)
-
         builtin = [list_files, read_file, glob, grep, change_directory, write_file, edit_file,
-                   run_command, command_output, update_tasks, remember, web_fetch, web_search]
+                   run_command, command_output, update_tasks, remember, web_fetch]
         from vesper import browser as br
 
         if br.find_binary() is not None:

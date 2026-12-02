@@ -450,7 +450,8 @@ def test_a_long_turn_is_trimmed_while_it_runs(proj):
 
     s = Session(Watching(disable_streaming=True, messages=iter(replies)), Workspace(proj), context_tokens=5000)
     list(s.ask("read the big files"))
-    assert max(seen) < s._budget() + 6000 and s.history[-1].content == "read them all"
+    assert max(seen) < s._budget() + 7000  # the slack is the fixed system prompt
+    assert s.history[-1].content == "read them all"
 
 
 # ---------------------------------------------------------------- store, usage, providers
@@ -575,8 +576,11 @@ def test_the_fixed_part_of_the_prompt_comes_first(proj, tmp_path):
     a, b = prompts.agent_system_prompt(proj), prompts.agent_system_prompt(other)
     shared = len(a) - len(a.split("# Environment")[1]) - len("# Environment")
     assert a[:shared] == b[:shared] and shared > 2500 and str(proj) not in a[:shared]
-    for tool in ("update_tasks", "web_search", "web_fetch", "edit_file", "change_directory"):
+    for tool in ("update_tasks", "web_fetch", "edit_file", "change_directory", "/search"):
         assert tool in a
+    assert "web_search" not in a  # only /search searches the web
+    assert "web_search" not in [t.name for t in Workspace(proj).tools()]
+    assert "pizza.md" in a  # non-software content is refused even when it asks for a file
 
 
 # ---------------------------------------------------------------- the terminal app

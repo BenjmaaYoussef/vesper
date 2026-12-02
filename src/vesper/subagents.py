@@ -27,7 +27,7 @@ from vesper.workspace import ToolError, Workspace
 if TYPE_CHECKING:
     from vesper.coder import Session
 
-TOOLS = ("list_files", "read_file", "glob", "grep", "web_fetch", "web_search")
+TOOLS = ("list_files", "read_file", "glob", "grep", "web_fetch")
 MAX_STEPS = 30          # model calls per helper
 MAX_PARALLEL = 4        # helpers running at once; more wait for a free slot
 MAX_REPLY = 8000        # characters of a helper's reply that go back to the agent
