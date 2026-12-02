@@ -105,6 +105,27 @@ def ask_key(pid: str) -> bool:
     return True
 
 
+def ask_search_key() -> bool:
+    """Ask for the LangSearch key that /search uses, the way ask_key asks for a model key."""
+    from prompt_toolkit import prompt as pt_prompt
+
+    from vesper import providers as prov
+
+    console.print(Text.assemble(("  Get a key at ", MUTED), ("https://langsearch.com", f"underline {ACCENT_2}")))
+    try:
+        key = pt_prompt("  LangSearch API key (hidden): ", is_password=True).strip()
+    except (KeyboardInterrupt, EOFError):
+        return False
+    if not key:
+        return False
+    if any(c in key for c in "\r\n") or len(key) > 500:
+        error_panel("That key has a line break or is too long.")
+        return False
+    prov.save_user_settings({"LANGSEARCH_API_KEY": key})
+    console.print(Text(f"  ✓ Saved in {short_path(prov.USER_ENV)} (only your user can read it).", style=OK))
+    return True
+
+
 def choose(title: str, options: list[tuple[str, str]], default: int = 0) -> int | None:
     """Numbered menu. Returns the chosen index, or None if cancelled."""
     console.print(Text(title, style="bold"))

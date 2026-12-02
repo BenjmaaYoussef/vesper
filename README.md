@@ -319,7 +319,7 @@ rule for that one tool. When the servers offer many tools, the model gets two sm
 an error message or anything else that is not on your computer. In `ask` mode Vesper asks
 before it reads a site for the first time. Search works without a key through DuckDuckGo,
 which sometimes asks automated clients for a human check; Vesper does not try to get around
-that. For reliable search put a `BRAVE_API_KEY` or `TAVILY_API_KEY` in `~/.vesper/.env`.
+that. `/search TEXT` searches the web and answers with sources. For reliable search put a `LANGSEARCH_API_KEY`, `BRAVE_API_KEY` or `TAVILY_API_KEY` in `~/.vesper/.env`.
 
 ### A browser for web apps
 
